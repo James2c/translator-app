@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Translator</title>
+
+  <link rel="stylesheet" href="styles.css">
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>Translator</h1>
+
+    <div class="pages">
+
+      <section>
+
+        <label for="input">English</label>
+        <textarea id="input" maxlength="2000" placeholder="Type something to translate"></textarea>
+
+      </section>
+
+      <section>
+
+        <h2 id="outputTitle">French</h2>
+        <p id="output" lang="fr" aria-live="polite"></p>
+      </section>
+
+
+    </div>
+
+    <div class="controls">
+
+      <select id="language" aria-label="Translate to">
+        <option value="French" data-code="fr">French</option>
+      </select>
+
+      <button id="translate">Translate</button>
+
+    </div>
+
+    <p id="status" role="status"></p>
+
+  </main>
+
+  <script>
+    const input = document.querySelector("#input");
+    const output = document.querySelector("#output");
+    const language = document.querySelector("#language");
+    const button = document.querySelector("#translate");
+    const status = document.querySelector("#status");
+
+    language.addEventListener("change", () => {
+      document.querySelector("#outputTitle").textContent = language.value;
+      output.lang = language.selectedOptions[0].dataset.code;
+      output.textContent = "";
+    });
+
+    button.addEventListener("click", async () => {
+      const text = input.value.trim();
+      if (!text) {
+        status.textContent = "Type some English text first.";
+        return;
+      }
+      button.disabled = true;
+      output.textContent = "";
+      status.textContent = "Translating…";
+      try {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, targetLanguage: language.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        output.textContent = data.translation;
+        status.textContent = "";
+      } catch (err) {
+        status.textContent = `Translation failed. ${err.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+
+</html>
