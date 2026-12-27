@@ -18,6 +18,7 @@
     <h1>Translator</h1>
 
     <div class="pages">
+
       <section>
 
         <select id="source" aria-label="Translate from">
@@ -29,9 +30,9 @@
           <option value="Portuguese" data-code="pt">Portuguese</option>
           <option value="Japanese" data-code="ja">Japanese</option>
         </select>
-
         <textarea id="input" lang="en" aria-label="Text to translate" maxlength="2000"
           placeholder="Type something to translate"></textarea>
+
       </section>
 
       <section>
@@ -47,6 +48,7 @@
         </select>
 
         <p id="output" lang="fr" aria-live="polite"></p>
+
       </section>
 
     </div>
@@ -58,6 +60,17 @@
     </div>
 
     <p id="status" role="status"></p>
+
+    <div class="history-head">
+
+      <h2>History</h2>
+
+      <button id="clear">Clear history</button>
+
+    </div>
+
+    <ul id="history"></ul>
+
   </main>
 
   <script>
@@ -70,6 +83,7 @@
     const listen = document.querySelector("#listen");
     const source = document.querySelector("#source");
     const swap = document.querySelector("#swap");
+
     let audio = null;
 
     function resetAudio() {
@@ -132,6 +146,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
         output.textContent = data.translation;
+        saveEntry({ source: source.value, target: language.value, text, translation: data.translation });
         listen.disabled = false;
         status.textContent = "";
       } catch (err) {
@@ -166,6 +181,68 @@
         listen.disabled = !output.textContent;
       }
     });
+
+    const historyList = document.querySelector("#history");
+    const HISTORY_KEY = "translator-history";
+
+    function loadHistory() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
+        return Array.isArray(saved) ? saved : [];
+      } catch {
+        return [];
+      }
+    }
+
+    let entries = loadHistory();
+
+    function storeHistory() {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+      } catch {
+        // Storage is full or blocked; history lasts until the page closes.
+      }
+      renderHistory();
+    }
+
+    function saveEntry(entry) {
+      // Move repeats to the top and keep the newest 20.
+      const others = entries.filter((e) =>
+        e.text !== entry.text || e.source !== entry.source || e.target !== entry.target);
+      entries = [entry, ...others].slice(0, 20);
+      storeHistory();
+    }
+
+    function restore(entry) {
+      if (button.disabled) return;
+      source.value = entry.source;
+      language.value = entry.target;
+      updateLanguages();
+      input.value = entry.text;
+      output.textContent = entry.translation;
+      listen.disabled = false;
+      window.scrollTo(0, 0);
+    }
+
+    function renderHistory() {
+      historyList.replaceChildren(...entries.map((entry) => {
+        const item = document.createElement("li");
+        const pick = document.createElement("button");
+        pick.textContent = `${entry.source} to ${entry.target}: ${entry.text} / ${entry.translation}`;
+        pick.addEventListener("click", () => restore(entry));
+        item.append(pick);
+        return item;
+      }));
+      document.querySelector("#clear").disabled = entries.length === 0;
+    }
+
+    document.querySelector("#clear").addEventListener("click", () => {
+      entries = [];
+      storeHistory();
+    });
+
+    renderHistory();
+
   </script>
 </body>
 

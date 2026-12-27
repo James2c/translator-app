@@ -127,3 +127,34 @@ section select {
   color: var(--accent);
   border: 1px solid var(--accent);
 }
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2rem;
+}
+
+.history-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+#history {
+  list-style: none;
+  padding: 0;
+}
+
+#history button,
+#clear {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+#history button {
+  width: 100%;
+  margin-bottom: .5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
