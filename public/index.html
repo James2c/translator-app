@@ -9,7 +9,6 @@
   <title>Translator</title>
   <link rel="stylesheet" href="styles.css">
 
-
 </head>
 
 <body>
@@ -19,28 +18,45 @@
     <h1>Translator</h1>
 
     <div class="pages">
-
       <section>
-        <label for="input">English</label>
-        <textarea id="input" maxlength="2000" placeholder="Type something to translate"></textarea>
+
+        <select id="source" aria-label="Translate from">
+          <option value="English" data-code="en" selected>English</option>
+          <option value="French" data-code="fr">French</option>
+          <option value="Spanish" data-code="es">Spanish</option>
+          <option value="German" data-code="de">German</option>
+          <option value="Italian" data-code="it">Italian</option>
+          <option value="Portuguese" data-code="pt">Portuguese</option>
+          <option value="Japanese" data-code="ja">Japanese</option>
+        </select>
+
+        <textarea id="input" lang="en" aria-label="Text to translate" maxlength="2000"
+          placeholder="Type something to translate"></textarea>
       </section>
 
       <section>
-        <h2 id="outputTitle">French</h2>
+
+        <select id="language" aria-label="Translate to">
+          <option value="English" data-code="en">English</option>
+          <option value="French" data-code="fr" selected>French</option>
+          <option value="Spanish" data-code="es">Spanish</option>
+          <option value="German" data-code="de">German</option>
+          <option value="Italian" data-code="it">Italian</option>
+          <option value="Portuguese" data-code="pt">Portuguese</option>
+          <option value="Japanese" data-code="ja">Japanese</option>
+        </select>
+
         <p id="output" lang="fr" aria-live="polite"></p>
       </section>
 
     </div>
+
     <div class="controls">
-
-      <select id="language" aria-label="Translate to">
-        <option value="French" data-code="fr">French</option>
-      </select>
-
+      <button id="swap">Swap</button>
       <button id="translate">Translate</button>
       <button id="listen" disabled>Listen</button>
-
     </div>
+
     <p id="status" role="status"></p>
   </main>
 
@@ -52,7 +68,8 @@
     const button = document.querySelector("#translate");
     const status = document.querySelector("#status");
     const listen = document.querySelector("#listen");
-
+    const source = document.querySelector("#source");
+    const swap = document.querySelector("#swap");
     let audio = null;
 
     function resetAudio() {
@@ -61,20 +78,44 @@
       listen.disabled = true;
     }
 
-    language.addEventListener("change", () => {
-      document.querySelector("#outputTitle").textContent = language.value;
+    let previous = { source: source.value, target: language.value };
+
+    function updateLanguages() {
+      previous = { source: source.value, target: language.value };
+      input.lang = source.selectedOptions[0].dataset.code;
       output.lang = language.selectedOptions[0].dataset.code;
       output.textContent = "";
+      status.textContent = "";
       resetAudio();
+    }
+
+    // Picking the language already on the other side swaps the two.
+    source.addEventListener("change", () => {
+      if (source.value === language.value) language.value = previous.source;
+      updateLanguages();
     });
+    language.addEventListener("change", () => {
+      if (language.value === source.value) source.value = previous.target;
+      updateLanguages();
+    });
+
+    swap.addEventListener("click", () => {
+      [source.value, language.value] = [language.value, source.value];
+      if (output.textContent) input.value = output.textContent;
+      updateLanguages();
+    });
+
+    function setBusy(busy) {
+      for (const el of [button, swap, source, language]) el.disabled = busy;
+    }
 
     button.addEventListener("click", async () => {
       const text = input.value.trim();
       if (!text) {
-        status.textContent = "Type some English text first.";
+        status.textContent = "Type some text first.";
         return;
       }
-      button.disabled = true;
+      setBusy(true);
       output.textContent = "";
       resetAudio();
       status.textContent = "Translating…";
@@ -82,7 +123,11 @@
         const res = await fetch("/api/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, targetLanguage: language.value }),
+          body: JSON.stringify({
+            text,
+            sourceLanguage: source.value,
+            targetLanguage: language.value,
+          }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
@@ -92,7 +137,7 @@
       } catch (err) {
         status.textContent = `Translation failed. ${err.message}`;
       } finally {
-        button.disabled = false;
+        setBusy(false);
       }
     });
 

@@ -114,3 +114,16 @@ button:disabled {
   flex-wrap: wrap;
   margin-top: 1rem;
 }
+
+section select {
+  margin-bottom: 1.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+#swap {
+  background: var(--paper);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
