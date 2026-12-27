@@ -99,7 +99,13 @@ button {
 
 button:disabled {
   opacity: .6;
-  cursor: wait;
+  cursor: default;
+}
+
+#listen {
+  background: var(--paper);
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .controls {

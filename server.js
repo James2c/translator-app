@@ -3,6 +3,7 @@ const express = require("express");
 const app = express();
 const PORT = 3000;
 const MODEL = "gemini-3.5-flash-lite";
+const TTS_MODEL = "gemini-3.8-flash-lite-tts";
 const LANGUAGES = ["French"]; // add more here later
 
 app.use(express.json());
@@ -54,6 +55,50 @@ app.post("/api/translate", async (req, res) => {
       return res.status(502).json({ error: "No translation returned." });
     }
     res.json({ translation });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Something went wrong." });
+  }
+});
+
+app.post("/api/speak", async (req, res) => {
+  const { text } = req.body || {};
+
+  if (typeof text !== "string" || !text.trim() || text.length > 4000) {
+    return res.status(400).json({ error: "Nothing to read, or the text is too long." });
+  }
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { voice: "Kore" } },
+        },
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      console.error("Gemini error:", data.error);
+      const error = response.status === 429
+        ? "Free limit reached. Try again later."
+        : "Speech service error.";
+      return res.status(502).json({ error });
+    }
+
+    const audio = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!audio) {
+      return res.status(502).json({ error: "No audio returned." });
+    }
+    res.type("audio/wav").send(Buffer.from(audio, "base64"));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Something went wrong." });

@@ -7,8 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>Translator</title>
-
   <link rel="stylesheet" href="styles.css">
+
 
 </head>
 
@@ -21,21 +21,16 @@
     <div class="pages">
 
       <section>
-
         <label for="input">English</label>
         <textarea id="input" maxlength="2000" placeholder="Type something to translate"></textarea>
-
       </section>
 
       <section>
-
         <h2 id="outputTitle">French</h2>
         <p id="output" lang="fr" aria-live="polite"></p>
       </section>
 
-
     </div>
-
     <div class="controls">
 
       <select id="language" aria-label="Translate to">
@@ -43,24 +38,34 @@
       </select>
 
       <button id="translate">Translate</button>
+      <button id="listen" disabled>Listen</button>
 
     </div>
-
     <p id="status" role="status"></p>
-
   </main>
 
   <script>
+
     const input = document.querySelector("#input");
     const output = document.querySelector("#output");
     const language = document.querySelector("#language");
     const button = document.querySelector("#translate");
     const status = document.querySelector("#status");
+    const listen = document.querySelector("#listen");
+
+    let audio = null;
+
+    function resetAudio() {
+      if (audio) audio.pause();
+      audio = null;
+      listen.disabled = true;
+    }
 
     language.addEventListener("change", () => {
       document.querySelector("#outputTitle").textContent = language.value;
       output.lang = language.selectedOptions[0].dataset.code;
       output.textContent = "";
+      resetAudio();
     });
 
     button.addEventListener("click", async () => {
@@ -71,6 +76,7 @@
       }
       button.disabled = true;
       output.textContent = "";
+      resetAudio();
       status.textContent = "Translating…";
       try {
         const res = await fetch("/api/translate", {
@@ -81,6 +87,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
         output.textContent = data.translation;
+        listen.disabled = false;
         status.textContent = "";
       } catch (err) {
         status.textContent = `Translation failed. ${err.message}`;
@@ -88,8 +95,33 @@
         button.disabled = false;
       }
     });
-  </script>
 
+    listen.addEventListener("click", async () => {
+      const text = output.textContent;
+      listen.disabled = true;
+      try {
+        if (!audio) {
+          status.textContent = "Preparing audio…";
+          const res = await fetch("/api/speak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          if (!res.ok) throw new Error((await res.json()).error);
+          const blob = await res.blob();
+          if (text !== output.textContent) return;
+          audio = new Audio(URL.createObjectURL(blob));
+        }
+        status.textContent = "";
+        audio.currentTime = 0;
+        await audio.play();
+      } catch (err) {
+        status.textContent = `Couldn't play audio. ${err.message}`;
+      } finally {
+        listen.disabled = !output.textContent;
+      }
+    });
+  </script>
 </body>
 
 </html>
